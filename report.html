@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Báo Cáo Học Sinh — Galaxy Kids U4 (Giáo Viên)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>body{font-family:'Nunito',sans-serif;background:linear-gradient(135deg,#ecfdf5 0%,#eef2ff 50%,#fff7ed 100%);min-height:100vh}</style>
+</head>
+<body class="p-4 sm:p-8 text-slate-800">
+  <div class="max-w-6xl mx-auto space-y-6">
+    <header class="bg-white rounded-3xl p-6 shadow-sm border border-emerald-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div>
+        <h1 class="font-black text-2xl text-indigo-950"><i class="fa-solid fa-chart-line text-emerald-600 mr-2"></i>Trang Báo Cáo &amp; Điểm Danh — Galaxy Kids U4</h1>
+        <p class="text-sm font-semibold text-slate-500 mt-1">Theo dõi các bạn đã vào học, số lần học lại, điểm Kiểm tra Từ vựng và điểm Grammar.</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <a href="index.html" class="px-4 py-2 rounded-xl bg-indigo-600 text-white font-extrabold text-sm">← Quay lại web học</a>
+        <button id="exportCsvBtn" class="px-4 py-2 rounded-xl bg-emerald-600 text-white font-extrabold text-sm"><i class="fa-solid fa-file-csv mr-1"></i> Xuất CSV</button>
+        <button id="clearLogsBtn" class="px-4 py-2 rounded-xl bg-rose-100 text-rose-800 font-extrabold text-sm">Xóa lịch sử máy</button>
+      </div>
+    </header>
+
+    <!-- Summary Cards -->
+    <section class="grid sm:grid-cols-3 gap-4">
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-indigo-100">
+        <p class="text-xs font-black text-slate-400 uppercase">Tổng lượt vào học</p>
+        <p id="statTotal" class="text-3xl font-black text-indigo-950 mt-1">0</p>
+      </div>
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-purple-100">
+        <p class="text-xs font-black text-slate-400 uppercase">Số học sinh khác nhau</p>
+        <p id="statUnique" class="text-3xl font-black text-purple-700 mt-1">0</p>
+      </div>
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-amber-100">
+        <p class="text-xs font-black text-slate-400 uppercase">Bạn học lại (≥ 2 lần)</p>
+        <p id="statRepeat" class="text-3xl font-black text-amber-600 mt-1">0</p>
+      </div>
+    </section>
+
+    <!-- Filters -->
+    <section class="bg-white rounded-3xl p-5 shadow-sm border border-indigo-100 flex flex-wrap items-center justify-between gap-3">
+      <input id="searchInput" type="text" placeholder="Tìm tên học sinh..." class="px-4 py-2 rounded-xl border text-sm font-bold flex-1 min-w-[200px]">
+      <label class="inline-flex items-center gap-2 text-sm font-extrabold text-amber-800 bg-amber-50 px-3.5 py-2 rounded-xl cursor-pointer">
+        <input id="onlyRepeatChk" type="checkbox" class="accent-amber-600"> Chỉ hiện bạn học lại (≥ 2 lần)
+      </label>
+    </section>
+
+    <!-- Table -->
+    <section class="bg-white rounded-3xl shadow-sm border border-indigo-100 overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-sm">
+          <thead>
+            <tr class="bg-indigo-50 text-indigo-950 font-extrabold">
+              <th class="px-5 py-3.5">Học sinh</th>
+              <th class="px-5 py-3.5">Lần học</th>
+              <th class="px-5 py-3.5">Từ đã xem</th>
+              <th class="px-5 py-3.5">Kiểm tra TV</th>
+              <th class="px-5 py-3.5">Grammar</th>
+              <th class="px-5 py-3.5">Thời gian</th>
+              <th class="px-5 py-3.5">Trạng thái</th>
+            </tr>
+          </thead>
+          <tbody id="reportBody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const TRACKER_KEY = 'galaxy_kids_u4_tracker_v4';
+    function loadLogs() { return JSON.parse(localStorage.getItem(TRACKER_KEY)) || []; }
+
+    function render() {
+      const logs = loadLogs();
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const onlyRepeat = document.getElementById('onlyRepeatChk').checked;
+
+      const countMap = {};
+      logs.forEach(r => {
+        const k = r.name.trim().toLowerCase();
+        countMap[k] = (countMap[k] || 0) + 1;
+      });
+      const uniqueCount = Object.keys(countMap).length;
+      const repeatCount = Object.values(countMap).filter(c => c >= 2).length;
+
+      document.getElementById('statTotal').textContent = logs.length;
+      document.getElementById('statUnique').textContent = uniqueCount;
+      document.getElementById('statRepeat').textContent = repeatCount;
+
+      const filtered = logs.filter(r => {
+        const k = r.name.trim().toLowerCase();
+        if (q && !k.includes(q)) return false;
+        if (onlyRepeat && countMap[k] < 2) return false;
+        return true;
+      });
+
+      document.getElementById('reportBody').innerHTML = filtered.length ? filtered.map(t => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-5 py-3 font-extrabold text-indigo-950">${t.name}</td>
+          <td class="px-5 py-3"><span class="px-2.5 py-0.5 rounded-lg text-xs font-black ${(t.attempt||1)>=2?'bg-amber-100 text-amber-800':'bg-slate-100 text-slate-700'}">#${t.attempt || 1}</span></td>
+          <td class="px-5 py-3 font-bold">${t.seenWords}</td>
+          <td class="px-5 py-3 font-bold text-rose-700">${t.vocabTestScore || 'Chưa làm'}</td>
+          <td class="px-5 py-3 font-bold text-indigo-700">${t.grammarScore}</td>
+          <td class="px-5 py-3 text-xs text-slate-500 font-semibold">${t.time}</td>
+          <td class="px-5 py-3 text-xs font-extrabold ${String(t.status).includes('Hoàn')||String(t.status).includes('Sheet')?'text-emerald-700':'text-slate-600'}">${t.status}</td>
+        </tr>
+      `).join('') : `<tr><td colspan="7" class="px-5 py-8 text-center text-slate-400 font-bold">Chưa có dữ liệu học sinh phù hợp.</td></tr>`;
+    }
+
+    document.getElementById('searchInput').oninput = render;
+    document.getElementById('onlyRepeatChk').onchange = render;
+    document.getElementById('clearLogsBtn').onclick = () => {
+      if (!confirm('Xóa toàn bộ lịch sử lưu trên trình duyệt này?')) return;
+      localStorage.removeItem(TRACKER_KEY); render();
+    };
+    document.getElementById('exportCsvBtn').onclick = () => {
+      const logs = loadLogs();
+      const rows = [['Hoc sinh', 'Lan hoc', 'Tu da xem', 'Kiem tra TV', 'Grammar', 'Thoi gian', 'Trang thai']];
+      logs.forEach(t => rows.push([t.name, t.attempt || 1, t.seenWords, t.vocabTestScore || '', t.grammarScore, t.time, t.status]));
+      const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+      a.download = 'bao-cao-galaxy-kids-u4.csv';
+      a.click();
+    };
+
+    render();
+  </script>
+</body>
+</html>
